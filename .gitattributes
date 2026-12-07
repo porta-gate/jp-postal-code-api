@@ -1,0 +1,2 @@
+# Japan Post sample data is kept byte-for-byte (Shift_JIS / CRLF).
+test/fixtures/** -text -diff
