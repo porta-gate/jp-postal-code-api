@@ -17,5 +17,5 @@ module "postal_code_api" {
   hosted_zone_id = data.aws_route53_zone.porta_gate.zone_id
 
   github_oidc_provider_arn = "arn:aws:iam::509399631692:oidc-provider/token.actions.githubusercontent.com"
-  github_oidc_subjects     = ["repo:porta-gate/jp-postal-code-api:ref:refs/heads/main"]
+  github_oidc_subjects     = ["repo:porta-gate@196411057/jp-postal-code-api@1486683100:ref:refs/heads/main"]
 }

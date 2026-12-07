@@ -70,7 +70,7 @@ variable "github_oidc_provider_arn" {
 }
 
 variable "github_oidc_subjects" {
-  description = "OIDC `sub` claims allowed to assume the role, e.g. repo:OWNER/REPO:ref:refs/heads/main."
+  description = "OIDC `sub` claims allowed to assume the role, e.g. repo:OWNER@OWNER_ID/REPO@REPO_ID:ref:refs/heads/main (check with gh api repos/OWNER/REPO/actions/oidc/customization/sub)."
   type        = list(string)
   default     = ["repo:porta-gate/jp-postal-code-api:ref:refs/heads/main"]
 }
