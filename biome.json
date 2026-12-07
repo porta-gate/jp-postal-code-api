@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/*.md", "!**/infra/**/.terraform", "!test/fixtures/**"]
+    "includes": ["**", "!**/*.md", "!**/infra/**/.terraform", "!test/fixtures"]
   },
   "formatter": {
     "enabled": true,
