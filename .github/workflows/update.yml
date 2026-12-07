@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "0 18 * * *" # 03:00 JST
   workflow_dispatch:
+    inputs:
+      full_upload:
+        description: Upload every file instead of only the files that changed since the cached build
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,6 +53,7 @@ jobs:
       # The builder rewrites only files whose content changed, so files restored from the previous
       # run keep their old mtime and `aws s3 sync` uploads only real changes.
       - name: Restore previous build
+        if: ${{ !inputs.full_upload }}
         uses: actions/cache/restore@v6
         with:
           path: dist/api
