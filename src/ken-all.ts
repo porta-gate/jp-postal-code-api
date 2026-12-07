@@ -1,4 +1,4 @@
-import { normalizeKana } from "./kana.ts";
+import { normalizeKenAllKana } from "./kana.ts";
 import { prefectureCode } from "./prefecture.ts";
 import {
   appendReading,
@@ -56,9 +56,9 @@ export function readKenAll(rows: Iterable<readonly string[]>): KenAllRecord[] {
         prefectureJa: column(row, COL.prefectureJa),
         cityJa: column(row, COL.cityJa),
         townJa: column(row, COL.townJa),
-        prefectureKana: normalizeKana(column(row, COL.prefectureKana)),
-        cityKana: normalizeKana(column(row, COL.cityKana)),
-        townKana: normalizeKana(column(row, COL.townKana)),
+        prefectureKana: normalizeKenAllKana(column(row, COL.prefectureKana)),
+        cityKana: normalizeKenAllKana(column(row, COL.cityKana)),
+        townKana: normalizeKenAllKana(column(row, COL.townKana)),
       } satisfies KenAllRecord;
     }
   })();
