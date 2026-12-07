@@ -1,0 +1,110 @@
+name: Update data
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # 03:00 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC -> IAM role
+    env:
+      ROLE_ARN: ${{ vars.POSTAL_CODE_API_ROLE_ARN }}
+      BUCKET: ${{ vars.POSTAL_CODE_API_BUCKET }}
+      DISTRIBUTION_ID: ${{ vars.POSTAL_CODE_API_DISTRIBUTION_ID }}
+      AWS_REGION: ${{ vars.POSTAL_CODE_API_AWS_REGION || 'ap-northeast-1' }}
+    steps:
+      - name: Check repository variables
+        run: |
+          missing=0
+          for name in ROLE_ARN BUCKET DISTRIBUTION_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository variable POSTAL_CODE_API_${name} is not set"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The builder rewrites only files whose content changed, so files restored from the previous
+      # run keep their old mtime and `aws s3 sync` uploads only real changes.
+      - name: Restore previous build
+        uses: actions/cache/restore@v6
+        with:
+          path: dist/api
+          key: dist-api-${{ github.run_id }}
+          restore-keys: dist-api-
+
+      - name: Build JSON files
+        run: pnpm build:data
+
+      - name: Check output
+        run: |
+          count=$(find dist/api/v1 -name '[0-9]*.json' | wc -l)
+          echo "postal codes: $count"
+          test "$count" -ge 100000
+          grep -q '"永田町"' dist/api/v1/1000014.json
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload to S3
+        run: |
+          aws configure set default.s3.max_concurrent_requests 64
+          aws s3 sync dist/api/ "s3://${BUCKET}/api/" \
+            --delete \
+            --no-progress \
+            --content-type "application/json; charset=utf-8" \
+            --cache-control "public, max-age=86400" \
+            > sync.log
+          echo "uploaded: $(grep -c '^upload:' sync.log || true), deleted: $(grep -c '^delete:' sync.log || true)"
+          head -n 20 sync.log
+
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "$DISTRIBUTION_ID" \
+            --paths "/api/*" \
+            --query 'Invalidation.[Id,Status]' \
+            --output text
+
+      - name: Save build for the next run
+        uses: actions/cache/save@v6
+        with:
+          path: dist/api
+          key: dist-api-${{ github.run_id }}
+
+  # GitHub disables scheduled workflows of public repositories after 60 days without activity.
+  # Re-enabling the workflow through the API keeps the daily schedule alive without commits.
+  keepalive:
+    name: Keep schedule enabled
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow enable update.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
